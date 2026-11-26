@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { AuthTerminalOperateScope, type ServerProvider } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
+import { T, Var } from "gt-react";
 import { useState } from "react";
 
 import { resolveOnboardingProviderLoginCommand } from "../../onboarding/providerReadiness.logic";
@@ -108,9 +109,16 @@ export function ProviderSignInCoordinator() {
     >
       <DialogPopup>
         <DialogHeader>
-          <DialogTitle>{providerName} is signed out</DialogTitle>
+          <DialogTitle>
+            <T>
+              <Var>{providerName}</Var> is signed out
+            </T>
+          </DialogTitle>
           <DialogDescription>
-            Sign in again on {next.environmentLabel} to keep running {providerName} threads.
+            <T>
+              Sign in again on <Var>{next.environmentLabel}</Var> to keep running{" "}
+              <Var>{providerName}</Var> threads.
+            </T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -146,10 +154,12 @@ export function ProviderSignInCoordinator() {
         </DialogPanel>
         <DialogFooter>
           <Button variant="ghost" onClick={dismiss}>
-            Later
+            <T>Later</T>
           </Button>
           {canOperateTerminal && signingIn !== next.key ? (
-            <Button onClick={() => setSigningIn(next.key)}>Sign in</Button>
+            <Button onClick={() => setSigningIn(next.key)}>
+              <T>Sign in</T>
+            </Button>
           ) : null}
         </DialogFooter>
       </DialogPopup>

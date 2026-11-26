@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { Fragment, memo, type ReactNode } from "react";
 
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
@@ -39,6 +40,7 @@ export const ComposerStatusLine = memo(function ComposerStatusLine({
   readonly usageLimits: ReactNode;
   readonly placement: "card" | "strip";
 }) {
+  const gt = useGT();
   const contextPercent = contextWindow?.usedPercentage ?? null;
   const segments: { readonly key: string; readonly node: ReactNode }[] = [];
   if (branchControl) {
@@ -56,7 +58,7 @@ export const ComposerStatusLine = memo(function ComposerStatusLine({
       node: (
         <span
           className="flex shrink-0 items-center gap-1.5"
-          aria-label={`Context window ${rounded}% used`}
+          aria-label={gt("Context window {rounded}% used", { rounded })}
         >
           <span>ctx</span>
           <StatusLineBar

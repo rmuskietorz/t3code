@@ -4,6 +4,7 @@ import {
   type SidebarProjectSortOrder,
 } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
+import { T, useGT, useMessages } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
@@ -20,7 +21,7 @@ import { customProjectGroupSortOrderOptions } from "../sidebar/customProjectGrou
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { SettingsRow } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 
 const parsePathRules = (text: string) =>
   text
@@ -29,13 +30,14 @@ const parsePathRules = (text: string) =>
     .filter((rule) => rule.length > 0);
 
 function PathRulesInput({ group }: { group: SidebarCustomProjectGroup }) {
+  const gt = useGT();
   const actions = customProjectGroupActions;
   const committed = group.pathRules.join("\n");
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <Textarea
       size="sm"
-      aria-label={`Path rules for ${group.name}`}
+      aria-label={gt("Path rules for {name}", { name: group.name })}
       placeholder={"/var/www/*\nC:\\Users\\me\\projects\\**"}
       spellCheck={false}
       value={draft ?? committed}
@@ -59,8 +61,10 @@ function GroupSortOrderSelect({
   group: SidebarCustomProjectGroup;
   globalSortOrder: SidebarProjectSortOrder;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const actions = customProjectGroupActions;
-  const options = customProjectGroupSortOrderOptions(globalSortOrder);
+  const options = customProjectGroupSortOrderOptions(globalSortOrder, messages);
   const current = group.projectSortOrder ?? "inherit";
   return (
     <Select
@@ -69,7 +73,11 @@ function GroupSortOrderSelect({
         if (isGroupSortOrder(value)) void actions.setProjectSortOrder(group.id, value);
       }}
     >
-      <SelectTrigger size="sm" className="w-44" aria-label={`Project order in ${group.name}`}>
+      <SelectTrigger
+        size="sm"
+        className="w-44"
+        aria-label={gt("Project order in {name}", { name: group.name })}
+      >
         <SelectValue>{options.find((option) => option.value === current)?.label}</SelectValue>
       </SelectTrigger>
       <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -84,28 +92,27 @@ function GroupSortOrderSelect({
 }
 
 export function CustomProjectGroupsSettings() {
+  const gt = useGT();
   const enabled = useCustomProjectGroupsEnabled();
   const groups = useCustomProjectGroups();
-  const legacySidebarEnabled = useClientSettings((settings) => settings.legacySidebarEnabled);
   const globalSortOrder = useClientSettings((settings) => settings.sidebarProjectSortOrder);
   const actions = customProjectGroupActions;
+  const setting = useSearchableSetting();
 
   return (
     <>
       <SettingsRow
-        {...searchableSetting("custom-project-groups")}
-        description={
-          legacySidebarEnabled
-            ? "Sort sidebar projects into your own groups, such as Work and Personal."
-            : "Sort projects into your own groups, such as Work and Personal, and filter threads by group."
-        }
+        {...setting("custom-project-groups")}
+        description={gt(
+          "Sort projects into your own groups, such as Work and Personal, and filter threads by group.",
+        )}
         control={
           <Switch
             checked={enabled}
             onCheckedChange={(checked) =>
               updateClientSettings({ sidebarCustomProjectGroupsEnabled: Boolean(checked) })
             }
-            aria-label="Custom project groups"
+            aria-label={gt("Custom project groups")}
           />
         }
       />
@@ -117,7 +124,7 @@ export function CustomProjectGroupsSettings() {
                 <DraftInput
                   size="sm"
                   className="w-full sm:w-56"
-                  aria-label="Group name"
+                  aria-label={gt("Group name")}
                   value={group.name}
                   onCommit={(name) => {
                     const trimmed = name.trim();
@@ -125,14 +132,16 @@ export function CustomProjectGroupsSettings() {
                   }}
                 />
               }
-              description="Projects matching a rule join this group unless you moved them yourself. One rule per line; * matches within a folder, ** across folders."
+              description={gt(
+                "Projects matching a rule join this group unless you moved them yourself. One rule per line; * matches within a folder, ** across folders.",
+              )}
               control={
                 <div className="flex items-center gap-1">
                   <GroupSortOrderSelect group={group} globalSortOrder={globalSortOrder} />
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={`Move ${group.name} up`}
+                    aria-label={gt("Move {name} up", { name: group.name })}
                     disabled={index === 0}
                     onClick={() => actions.moveGroupBy(group.id, -1)}
                   >
@@ -141,7 +150,7 @@ export function CustomProjectGroupsSettings() {
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={`Move ${group.name} down`}
+                    aria-label={gt("Move {name} down", { name: group.name })}
                     disabled={index === groups.length - 1}
                     onClick={() => actions.moveGroupBy(group.id, 1)}
                   >
@@ -150,7 +159,7 @@ export function CustomProjectGroupsSettings() {
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={`Delete ${group.name}`}
+                    aria-label={gt("Delete {name}", { name: group.name })}
                     onClick={() => void actions.deleteGroup(group.id)}
                   >
                     <Trash2Icon />
@@ -164,8 +173,10 @@ export function CustomProjectGroupsSettings() {
         : null}
       {enabled ? (
         <SettingsRow
-          title="Add a group"
-          description="Drag projects onto a group in the sidebar, or use Move to group in a project's menu."
+          title={gt("Add a group")}
+          description={gt(
+            "Drag projects onto a group in the sidebar, or use Move to group in a project's menu.",
+          )}
           control={
             <Button
               size="sm"
@@ -173,7 +184,7 @@ export function CustomProjectGroupsSettings() {
               onClick={() => actions.createGroup(`Group ${groups.length + 1}`)}
             >
               <PlusIcon />
-              Add group
+              <T>Add group</T>
             </Button>
           }
         />

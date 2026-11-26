@@ -1,3 +1,4 @@
+import { msg, useGT, useMessages } from "gt-react";
 import { ChevronsDownUpIcon } from "lucide-react";
 import { Fragment, type ReactElement } from "react";
 
@@ -11,40 +12,15 @@ export interface SidebarExpansionMenuEntry {
   readonly label: string;
 }
 
-/** Entries the menu and the command palette offer for each sidebar. */
-export function sidebarExpansionMenuGroups(input: {
-  readonly legacySidebar: boolean;
-  readonly customProjectGroups: boolean;
-}): ReadonlyArray<ReadonlyArray<SidebarExpansionMenuEntry>> {
-  if (!input.legacySidebar) {
-    return [
-      [
-        { action: "collapse-sections", label: "Collapse all sections" },
-        { action: "expand-sections", label: "Expand all sections" },
-      ],
-    ];
-  }
-  return [
-    [
-      { action: "collapse-projects", label: "Collapse all projects" },
-      { action: "expand-projects", label: "Expand all projects" },
-    ],
-    [
-      { action: "show-all-threads", label: "Show all threads" },
-      { action: "show-fewer-threads", label: "Show fewer threads" },
-    ],
-    ...(input.customProjectGroups
-      ? [
-          [
-            { action: "collapse-groups", label: "Collapse all groups" },
-            { action: "expand-groups", label: "Expand all groups" },
-          ] as const,
-        ]
-      : []),
-  ];
-}
-
-const LABEL = "Collapse or expand all";
+/** Entries the menu and the command palette offer. */
+export const SIDEBAR_EXPANSION_MENU_GROUPS: ReadonlyArray<
+  ReadonlyArray<SidebarExpansionMenuEntry>
+> = [
+  [
+    { action: "collapse-sections", label: msg("Collapse all sections") },
+    { action: "expand-sections", label: msg("Expand all sections") },
+  ],
+];
 
 export function SidebarExpansionMenu({
   groups,
@@ -56,6 +32,9 @@ export function SidebarExpansionMenu({
   /** Replaces the legacy sidebar's small icon button, keeping the header's own button style. */
   trigger?: ReactElement;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
+  const label = gt("Collapse or expand all");
   return (
     <Menu>
       {trigger ? (
@@ -67,13 +46,13 @@ export function SidebarExpansionMenu({
           <TooltipTrigger
             render={
               <MenuTrigger
-                render={<Button size="icon-xs" variant="ghost-muted" aria-label={LABEL} />}
+                render={<Button size="icon-xs" variant="ghost-muted" aria-label={label} />}
               />
             }
           >
             <ChevronsDownUpIcon className="size-3.5" />
           </TooltipTrigger>
-          <TooltipPopup side="right">{LABEL}</TooltipPopup>
+          <TooltipPopup side="right">{label}</TooltipPopup>
         </Tooltip>
       )}
       <MenuPopup align="end" side="bottom">
@@ -82,7 +61,7 @@ export function SidebarExpansionMenu({
             {index > 0 ? <MenuSeparator /> : null}
             {entries.map((entry) => (
               <MenuItem key={entry.action} onClick={() => onAction(entry.action)}>
-                {entry.label}
+                {messages(entry.label)}
               </MenuItem>
             ))}
           </Fragment>

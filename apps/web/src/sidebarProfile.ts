@@ -8,13 +8,14 @@ import type {
   SidebarCustomProjectGroup,
   SidebarCustomProjectGroupId,
 } from "@t3tools/contracts/settings";
-import { useMemo } from "react";
+import { msg, useMessages } from "gt-react";
 import { create } from "zustand";
 
 import {
   useCustomProjectGroups,
   useCustomProjectGroupsEnabled,
 } from "./hooks/useCustomProjectGroups";
+import { m, type MessageResolver } from "./i18n/messages";
 import { readSplitViewHost } from "./splitViewHost";
 
 export const ALL_SIDEBAR_PROFILE_KEY = "all";
@@ -35,27 +36,33 @@ export interface SidebarProfile extends SidebarProfileOption {
   readonly groupId: SidebarCustomProjectGroupId | null;
 }
 
-export function buildSidebarProfileOptions(input: {
-  readonly enabled: boolean;
-  readonly groups: ReadonlyArray<SidebarCustomProjectGroup>;
-}): ReadonlyArray<SidebarProfileOption> | null {
+export function buildSidebarProfileOptions(
+  input: {
+    readonly enabled: boolean;
+    readonly groups: ReadonlyArray<SidebarCustomProjectGroup>;
+  },
+  resolve: MessageResolver = m,
+): ReadonlyArray<SidebarProfileOption> | null {
   if (!input.enabled) return null;
   return [
-    { key: ALL_SIDEBAR_PROFILE_KEY, label: "All projects" },
+    { key: ALL_SIDEBAR_PROFILE_KEY, label: resolve(msg("All projects")) },
     ...input.groups.map((group) => ({ key: group.id, label: group.name })),
-    { key: UNGROUPED_CUSTOM_PROJECT_GROUP_ID, label: "Ungrouped" },
+    { key: UNGROUPED_CUSTOM_PROJECT_GROUP_ID, label: resolve(msg("Ungrouped")) },
   ];
 }
 
 /** `null` shows all projects, including when the stored group no longer exists. */
-export function resolveSidebarProfile(input: {
-  readonly key: string;
-  readonly enabled: boolean;
-  readonly groups: ReadonlyArray<SidebarCustomProjectGroup>;
-}): SidebarProfile | null {
+export function resolveSidebarProfile(
+  input: {
+    readonly key: string;
+    readonly enabled: boolean;
+    readonly groups: ReadonlyArray<SidebarCustomProjectGroup>;
+  },
+  resolve: MessageResolver = m,
+): SidebarProfile | null {
   if (!input.enabled) return null;
   if (input.key === UNGROUPED_CUSTOM_PROJECT_GROUP_ID) {
-    return { key: input.key, label: "Ungrouped", groupId: null };
+    return { key: input.key, label: resolve(msg("Ungrouped")), groupId: null };
   }
   const group = input.groups.find((candidate) => candidate.id === input.key);
   return group ? { key: group.id, label: group.name, groupId: group.id } : null;
@@ -127,12 +134,10 @@ export function useSidebarProfile() {
   const groups = useCustomProjectGroups();
   const key = useSidebarProfileStore((store) => store.key);
   const setProfileKey = useSidebarProfileStore((store) => store.setKey);
-  return useMemo(
-    () => ({
-      profile: resolveSidebarProfile({ key, enabled, groups }),
-      options: buildSidebarProfileOptions({ enabled, groups }),
-      setProfileKey,
-    }),
-    [enabled, groups, key, setProfileKey],
-  );
+  const messages = useMessages();
+  return {
+    profile: resolveSidebarProfile({ key, enabled, groups }, messages),
+    options: buildSidebarProfileOptions({ enabled, groups }, messages),
+    setProfileKey,
+  };
 }

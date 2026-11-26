@@ -1,11 +1,9 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Hook for an embedding shell that shows two app panes side by side, such as
- * a desktop wrapper around this web app. Browsers and the official desktop
- * app do not provide it, so every split view control stays hidden there.
- * The shell proxies these calls across a process boundary, so call them with
- * plain values only, never with DOM events.
+ * Provided by an embedding shell that shows two app panes side by side; without
+ * one (browsers, the official desktop app) every split view control stays hidden.
+ * The shell proxies these calls across a process boundary: pass plain values only.
  */
 export interface SplitViewHost {
   readonly toggle: () => void;

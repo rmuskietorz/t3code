@@ -2,6 +2,7 @@ import { RunId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  activeThreadSortKey,
   generateSpreadPinOrderKeys,
   pinOrderKeyBetween,
   planPinnedReorder,
@@ -10,7 +11,6 @@ import {
   sortPinnedThreadsByOrderKey,
   sortSettledThreads,
   sortThreads,
-  sortThreadsPinnedFirst,
   type SettledThreadTimestampInput,
   type ThreadSortInput,
 } from "./threadSort.ts";
@@ -254,39 +254,6 @@ describe("sortPinnedThreadsByOrderKey", () => {
   });
 });
 
-describe("sortThreadsPinnedFirst", () => {
-  it("keeps an old pinned thread above newer unpinned ones", () => {
-    const thread = (id: string, createdAt: string, pin?: { at: string; key: string }) => ({
-      id,
-      createdAt,
-      updatedAt: createdAt,
-      pinnedAt: pin?.at ?? null,
-      pinOrderKey: pin?.key ?? null,
-    });
-    const sorted = sortThreadsPinnedFirst(
-      [
-        thread("recent", "2026-03-09T12:00:00.000Z"),
-        thread("old-pinned-second", "2026-01-01T10:00:00.000Z", {
-          at: "2026-03-01T00:00:00.000Z",
-          key: "n",
-        }),
-        thread("older", "2026-03-01T12:00:00.000Z"),
-        thread("old-pinned-first", "2025-12-01T10:00:00.000Z", {
-          at: "2026-03-02T00:00:00.000Z",
-          key: "m",
-        }),
-      ],
-      "created_at",
-    );
-    expect(sorted.map((entry) => entry.id)).toEqual([
-      "old-pinned-first",
-      "old-pinned-second",
-      "recent",
-      "older",
-    ]);
-  });
-});
-
 describe("generateSpreadPinOrderKeys", () => {
   it.each([0, 1, 650, 675, 676, 1_001, 2_000])(
     "leaves unique, insertable keys for %i threads",
@@ -339,6 +306,23 @@ describe("sortActiveThreadsByOrderKey", () => {
       "arranged-first",
       "arranged-last",
     ]);
+  });
+
+  it("places an arranged thread between unarranged ones without arranging them", () => {
+    const newer = { id: "newer", createdAt: "2026-03-09T12:00:00.000Z" };
+    const older = { id: "older", createdAt: "2026-03-09T10:00:00.000Z", unsettledAt: null };
+    const arranged = {
+      id: "arranged",
+      createdAt: "2026-03-01T09:00:00.000Z",
+      activeOrderKey: pinOrderKeyBetween(activeThreadSortKey(newer), activeThreadSortKey(older)),
+    };
+    const brandNew = { id: "brand-new", createdAt: "2026-03-10T09:00:00.000Z" };
+    const saved = { id: "saved", createdAt: "2026-03-11T09:00:00.000Z", activeOrderKey: "b" };
+    expect(
+      sortActiveThreadsByOrderKey([saved, older, arranged, newer, brandNew]).map(
+        (thread) => thread.id,
+      ),
+    ).toEqual(["brand-new", "newer", "arranged", "older", "saved"]);
   });
 
   it("breaks equal order keys and timestamps by thread then environment", () => {

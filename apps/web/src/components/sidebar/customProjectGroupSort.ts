@@ -5,24 +5,32 @@ import {
   type SidebarProjectSortOrder,
 } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-react";
 
-export const SIDEBAR_PROJECT_SORT_ORDER_LABELS: Record<SidebarProjectSortOrder, string> = {
-  updated_at: "Last user message",
-  created_at: "Created at",
-  manual: "Manual",
+import { m, type MessageResolver } from "../../i18n/messages";
+
+const SIDEBAR_PROJECT_SORT_ORDER_LABELS: Record<SidebarProjectSortOrder, string> = {
+  updated_at: msg("Last user message"),
+  created_at: msg("Created at"),
+  manual: msg("Manual"),
 };
 
 export function customProjectGroupSortOrderOptions(
   globalSortOrder: SidebarProjectSortOrder,
+  resolve: MessageResolver = m,
 ): ReadonlyArray<{ readonly value: SidebarCustomProjectGroupSortOrder; readonly label: string }> {
   return [
     {
       value: "inherit",
-      label: `Sidebar default (${SIDEBAR_PROJECT_SORT_ORDER_LABELS[globalSortOrder]})`,
+      label: resolve(
+        msg("Sidebar default ({order})", {
+          order: resolve(SIDEBAR_PROJECT_SORT_ORDER_LABELS[globalSortOrder]),
+        }),
+      ),
     },
-    { value: "manual", label: "Manual" },
-    { value: "name", label: "Name" },
-    { value: "updated_at", label: "Recent activity" },
+    { value: "manual", label: resolve(msg("Manual")) },
+    { value: "name", label: resolve(msg("Name", { $context: "sort by name" })) },
+    { value: "updated_at", label: resolve(msg("Recent activity")) },
   ];
 }
 
@@ -32,20 +40,21 @@ const isSortOrder = Schema.is(SidebarCustomProjectGroupSortOrder);
 export function buildCustomProjectGroupContextMenuItems(
   group: SidebarCustomProjectGroup,
   globalSortOrder: SidebarProjectSortOrder,
+  resolve: MessageResolver = m,
 ): ContextMenuItem<string>[] {
   const current = group.projectSortOrder ?? "inherit";
   return [
-    { id: "rename", label: "Rename group" },
+    { id: "rename", label: resolve(msg("Rename group")) },
     {
       id: `${SORT_MENU_ID_PREFIX}submenu`,
-      label: "Sort projects",
-      children: customProjectGroupSortOrderOptions(globalSortOrder).map((option) => ({
+      label: resolve(msg("Sort projects")),
+      children: customProjectGroupSortOrderOptions(globalSortOrder, resolve).map((option) => ({
         id: `${SORT_MENU_ID_PREFIX}${option.value}`,
         label: option.label,
         ...(option.value === current ? { checked: true } : {}),
       })),
     },
-    { id: "delete", label: "Delete group", icon: "trash", destructive: true },
+    { id: "delete", label: resolve(msg("Delete group")), icon: "trash", destructive: true },
   ];
 }
 

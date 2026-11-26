@@ -1,5 +1,7 @@
 import * as Schema from "effect/Schema";
+import { msg } from "gt-react";
 
+import { m } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
 import { toastManager } from "./ui/toast";
 
@@ -49,11 +51,13 @@ export function startUpstreamReleaseNotice(): void {
       const compareUrl = `https://github.com/${FORK_OWNER}/t3code/compare/${FORK_BRANCH}...${UPSTREAM_REPOSITORY.replace("/", ":")}:${encodeURIComponent(tag)}`;
       toastManager.add({
         type: "info",
-        title: `T3 Code ${tag} is out`,
-        description: `Your fork's ${FORK_BRANCH} branch does not include it yet.`,
+        title: m(msg("T3 Code {tag} is out", { tag })),
+        description: m(
+          msg("Your fork's {branch} branch does not include it yet.", { branch: FORK_BRANCH }),
+        ),
         timeout: 0,
         actionProps: {
-          children: "View changes",
+          children: m(msg("View changes")),
           onClick: () => {
             void readLocalApi()?.shell.openExternal(compareUrl);
           },

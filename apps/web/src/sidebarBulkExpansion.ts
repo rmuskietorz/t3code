@@ -23,6 +23,7 @@ export function requestSidebarBulkExpansion(action: SidebarBulkExpansionAction):
 export function useSidebarBulkExpansionHandler(
   handler: (action: SidebarBulkExpansionAction) => void,
 ): void {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the handler in the module registry the command palette calls, held until unmount
   useEffect(() => {
     handlers.add(handler);
     return () => {

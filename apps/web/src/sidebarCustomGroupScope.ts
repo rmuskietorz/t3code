@@ -5,7 +5,9 @@ import {
   type CustomProjectGroupItemSortOrder,
   type CustomProjectGroupSettings,
 } from "@t3tools/client-runtime/state/custom-project-groups";
+import { msg } from "gt-react";
 
+import { m, type MessageResolver } from "./i18n/messages";
 import type { SidebarProjectSnapshot } from "./sidebarProjectGrouping";
 
 /**
@@ -38,6 +40,7 @@ export function buildCustomGroupScopeSections(
     items: ReadonlyArray<SidebarProjectSnapshot>,
     sortOrder: CustomProjectGroupItemSortOrder,
   ) => ReadonlyArray<SidebarProjectSnapshot>,
+  resolve: MessageResolver = m,
 ): ReadonlyArray<CustomGroupScopeSection> {
   return sortCustomProjectGroupSections(
     partitionIntoCustomProjectGroups(projectGroups, (project) => project.memberProjects, settings),
@@ -48,7 +51,7 @@ export function buildCustomGroupScopeSections(
       : [
           {
             value: customGroupScopeKey(section.group?.id ?? UNGROUPED_CUSTOM_PROJECT_GROUP_ID),
-            label: section.group?.name ?? "Ungrouped",
+            label: section.group?.name ?? resolve(msg("Ungrouped")),
             projects: section.items,
           },
         ],
@@ -58,7 +61,7 @@ export function buildCustomGroupScopeSections(
 export interface SidebarProjectScopeItem {
   readonly value: string;
   readonly label: string;
-  readonly kind: "all" | "group" | "project";
+  readonly kind: "add" | "all" | "group" | "project";
   /** The group heading a project item sits under. */
   readonly sectionValue: string | null;
 }
@@ -66,10 +69,11 @@ export interface SidebarProjectScopeItem {
 export function buildSidebarProjectScopeItems(
   projectGroups: ReadonlyArray<SidebarProjectSnapshot>,
   sections: ReadonlyArray<CustomGroupScopeSection> | null,
+  resolve: MessageResolver = m,
 ): ReadonlyArray<SidebarProjectScopeItem> {
   const all: SidebarProjectScopeItem = {
     value: "all",
-    label: "All projects",
+    label: resolve(msg("All projects")),
     kind: "all",
     sectionValue: null,
   };
@@ -127,26 +131,31 @@ export type CustomGroupScopeResolution =
   /** The stored group scope can no longer show anything, with the reason to tell the user. */
   | { readonly kind: "unavailable"; readonly message: string };
 
-export function resolveCustomGroupScope(input: {
-  readonly key: string | null;
-  readonly sections: ReadonlyArray<CustomGroupScopeSection> | null;
-  readonly settings: CustomProjectGroupSettings;
-}): CustomGroupScopeResolution {
+export function resolveCustomGroupScope(
+  input: {
+    readonly key: string | null;
+    readonly sections: ReadonlyArray<CustomGroupScopeSection> | null;
+    readonly settings: CustomProjectGroupSettings;
+  },
+  resolve: MessageResolver = m,
+): CustomGroupScopeResolution {
   const groupKey = parseCustomGroupScopeKey(input.key);
   if (groupKey === null) return { kind: "none" };
   if (input.sections === null) {
-    return { kind: "unavailable", message: "Custom project groups are turned off." };
+    return { kind: "unavailable", message: resolve(msg("Custom project groups are turned off.")) };
   }
   const section = input.sections.find((candidate) => candidate.value === input.key);
   if (section) return { kind: "group", section };
   if (groupKey === UNGROUPED_CUSTOM_PROJECT_GROUP_ID) {
-    return { kind: "unavailable", message: "Every project now belongs to a group." };
+    return { kind: "unavailable", message: resolve(msg("Every project now belongs to a group.")) };
   }
   const group = input.settings.sidebarCustomProjectGroups.find(
     (candidate) => candidate.id === groupKey,
   );
   return {
     kind: "unavailable",
-    message: group ? `${group.name} has no projects.` : "The group was deleted.",
+    message: group
+      ? resolve(msg("{name} has no projects.", { name: group.name }))
+      : resolve(msg("The group was deleted.")),
   };
 }

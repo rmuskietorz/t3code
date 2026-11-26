@@ -7,6 +7,7 @@ import {
   CircleIcon,
   PanelRightIcon,
 } from "lucide-react";
+import { T, useGT, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
 
 import { useNowSecond } from "../../hooks/useNowSecond";
@@ -96,7 +97,9 @@ function SummaryText({ tasks, nowMs }: { readonly tasks: AgentTasks; readonly no
   return (
     <>
       <span className="shrink-0 font-medium text-foreground">
-        Tasks {summary.done}/{summary.total}
+        <T>
+          Tasks <Var>{summary.done}</Var>/<Var>{summary.total}</Var>
+        </T>
       </span>
       {summary.current ? (
         <span className="min-w-0 truncate text-muted-foreground">{summary.current.text}</span>
@@ -110,6 +113,7 @@ function SummaryText({ tasks, nowMs }: { readonly tasks: AgentTasks; readonly no
 
 /** The agent's open todo list above the composer, while its turn works through it. */
 export function AgentTasksStrip({ threadRef }: { readonly threadRef: ScopedThreadRef | null }) {
+  const gt = useGT();
   const tasks = useAgentTasks(threadRef);
   const [expanded, setExpanded] = useState(false);
   if (threadRef === null || tasks === null || !agentTasksOpen(tasks)) return null;
@@ -133,8 +137,8 @@ export function AgentTasksStrip({ threadRef }: { readonly threadRef: ScopedThrea
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label="Open tasks in side panel"
-              title="Open tasks in side panel"
+              aria-label={gt("Open tasks in side panel")}
+              title={gt("Open tasks in side panel")}
               onClick={() => useRightPanelStore.getState().open(threadRef, "tasks")}
             >
               <PanelRightIcon aria-hidden />
@@ -154,7 +158,7 @@ export function AgentTasksStrip({ threadRef }: { readonly threadRef: ScopedThrea
 function AgentTasksEmpty() {
   return (
     <p className="px-2.5 py-1 text-xs text-muted-foreground">
-      The agent has not written a todo list in this thread yet.
+      <T>The agent has not written a todo list in this thread yet.</T>
     </p>
   );
 }
@@ -184,6 +188,7 @@ export function AgentTasksPanel({ threadRef }: { readonly threadRef: ScopedThrea
 
 /** The Tasks section of the thread details card; hidden until the agent writes a list. */
 export function ThreadDetailsTasks({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+  const gt = useGT();
   const tasks = useAgentTasks(threadRef);
   if (tasks === null) return null;
   return (
@@ -193,13 +198,17 @@ export function ThreadDetailsTasks({ threadRef }: { readonly threadRef: ScopedTh
         return (
           <ThreadDetailsSection
             headingId="thread-details-tasks-heading"
-            title={`Tasks · ${summary.done}/${summary.total} · ${formatDuration(summary.elapsedMs)}`}
+            title={gt("Tasks · {done}/{total} · {duration}", {
+              done: summary.done,
+              total: summary.total,
+              duration: formatDuration(summary.elapsedMs),
+            })}
             actions={
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label="Open tasks in side panel"
-                title="Open tasks in side panel"
+                aria-label={gt("Open tasks in side panel")}
+                title={gt("Open tasks in side panel")}
                 onClick={() => useRightPanelStore.getState().open(threadRef, "tasks")}
               >
                 <PanelRightIcon aria-hidden />

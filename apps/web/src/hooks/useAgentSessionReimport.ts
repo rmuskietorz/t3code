@@ -4,7 +4,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { Atom } from "effect/reactivity";
-import { useMemo, useState } from "react";
+import { useGT } from "gt-react";
+import { useState } from "react";
 
 import { toastManager } from "../components/ui/toast";
 import { agentSessionImportAll } from "../state/agentSessions";
@@ -13,28 +14,21 @@ import { useAtomCommand } from "../state/use-atom-command";
 
 /** Re-imports Claude and Codex sessions on every given environment that supports it. */
 export function useAgentSessionReimport(environments: ReadonlyArray<EnvironmentPresentation>) {
+  const gt = useGT();
   const [pending, setPending] = useState(false);
   const run = useAtomCommand(agentSessionImportAll);
-  const supported = useMemo(
-    () =>
-      environments.filter(
-        (environment) =>
-          environment.connection.phase === "connected" &&
-          environment.serverConfig?.environment.capabilities.agentSessionImportAll === true,
-      ),
-    [environments],
+  const supported = environments.filter(
+    (environment) =>
+      environment.connection.phase === "connected" &&
+      environment.serverConfig?.environment.capabilities.agentSessionImportAll === true,
   );
   const allowedIds = useAtomValue(
-    useMemo(
-      () =>
-        Atom.make((get) =>
-          supported.flatMap((environment) =>
-            get(agentSessionImportAll.permissionAtom(environment.environmentId))
-              ? [environment.environmentId]
-              : [],
-          ),
-        ),
-      [supported],
+    Atom.make((get) =>
+      supported.flatMap((environment) =>
+        get(agentSessionImportAll.permissionAtom(environment.environmentId))
+          ? [environment.environmentId]
+          : [],
+      ),
     ),
   );
 
@@ -51,7 +45,9 @@ export function useAgentSessionReimport(environments: ReadonlyArray<EnvironmentP
             if (!isAtomCommandInterrupted(result)) {
               toastManager.add({
                 type: "error",
-                title: `Could not import sessions on ${environment.label}`,
+                title: gt("Could not import sessions on {environment}", {
+                  environment: environment.label,
+                }),
                 description: String(squashAtomCommandFailure(result)),
               });
             }
@@ -65,8 +61,11 @@ export function useAgentSessionReimport(environments: ReadonlyArray<EnvironmentP
         type: "success",
         title:
           created === 0
-            ? "No new sessions"
-            : `Imported ${created} new ${created === 1 ? "session" : "sessions"}`,
+            ? gt("No new sessions")
+            : gt(
+                "{count, plural, one {Imported {count} new session} other {Imported {count} new sessions}}",
+                { count: created },
+              ),
       });
     } finally {
       setPending(false);

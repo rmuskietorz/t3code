@@ -5,12 +5,9 @@ import type {
 } from "@t3tools/contracts";
 
 /**
- * Agent session imports bind their provider thread to the CLI conversation
- * they came from (a strong native ref), so that conversation already holds
- * the imported history. Continuing it with the same provider must resume it
- * natively: a context handoff would repeat the history, and opening a new
- * session under the existing id makes the CLI exit. Older T3 imports carry
- * no native ref and keep the handoff.
+ * Session imports bind to their CLI conversation via a strong native ref, so the
+ * same provider must resume it natively: a handoff would repeat the history, and a
+ * new session under the existing id makes the CLI exit. Older imports lack the ref.
  */
 export function importedNativeHistoryResumes(input: {
   readonly historyOrigin: OrchestrationV2AppThread["historyOrigin"];

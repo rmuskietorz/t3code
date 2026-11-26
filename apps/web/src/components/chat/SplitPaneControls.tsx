@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { Columns2Icon, MinusIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -31,6 +32,7 @@ function PaneButton(props: { label: string; onClick: () => void; children: React
  * bar controls. Rendered only inside a shell that provides the split view.
  */
 export function SplitPaneControls() {
+  const gt = useGT();
   const host = readSplitViewHost();
   const split = useSplitViewActive();
   if (host === null) return null;
@@ -40,17 +42,20 @@ export function SplitPaneControls() {
       {split ? (
         <>
           <PaneButton
-            label="Minimize this half to the tab bar"
+            label={gt("Minimize this half to the tab bar")}
             onClick={() => host.minimizeThisPane()}
           >
             <MinusIcon className="size-4" />
           </PaneButton>
-          <PaneButton label="Close this half" onClick={() => host.closeThisPane()}>
+          <PaneButton label={gt("Close this half")} onClick={() => host.closeThisPane()}>
             <XIcon className="size-4" />
           </PaneButton>
         </>
       ) : (
-        <PaneButton label="Open split view (Ctrl+Alt+S)" onClick={() => host.toggle()}>
+        <PaneButton
+          label={gt("Open split view ({shortcut})", { shortcut: "Ctrl+Alt+S" })}
+          onClick={() => host.toggle()}
+        >
           <Columns2Icon className="size-4" />
         </PaneButton>
       )}
