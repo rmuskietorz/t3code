@@ -32,44 +32,45 @@ export function useAgentSessionReimport(environments: ReadonlyArray<EnvironmentP
     ),
   );
 
+  const importAll = async () => {
+    const results = await Promise.all(
+      supported
+        .filter((environment) => allowedIds.includes(environment.environmentId))
+        .map(async (environment) => {
+          const result = await run({ environmentId: environment.environmentId, input: {} });
+          if (result._tag === "Success") return result.value.createdCount;
+          if (!isAtomCommandInterrupted(result)) {
+            toastManager.add({
+              type: "error",
+              title: gt("Could not import sessions on {environment}", {
+                environment: environment.label,
+              }),
+              description: String(squashAtomCommandFailure(result)),
+            });
+          }
+          return null;
+        }),
+    );
+    const succeeded = results.filter((count) => count !== null);
+    if (succeeded.length === 0) return;
+    const created = succeeded.reduce((sum, count) => sum + count, 0);
+    toastManager.add({
+      type: "success",
+      title:
+        created === 0
+          ? gt("No new sessions")
+          : gt(
+              "{count, plural, one {Imported {count} new session} other {Imported {count} new sessions}}",
+              { count: created },
+            ),
+    });
+  };
+
+  // React Compiler does not support `try`/`finally` without `catch`.
   const reimport = async () => {
     if (pending) return;
     setPending(true);
-    try {
-      const results = await Promise.all(
-        supported
-          .filter((environment) => allowedIds.includes(environment.environmentId))
-          .map(async (environment) => {
-            const result = await run({ environmentId: environment.environmentId, input: {} });
-            if (result._tag === "Success") return result.value.createdCount;
-            if (!isAtomCommandInterrupted(result)) {
-              toastManager.add({
-                type: "error",
-                title: gt("Could not import sessions on {environment}", {
-                  environment: environment.label,
-                }),
-                description: String(squashAtomCommandFailure(result)),
-              });
-            }
-            return null;
-          }),
-      );
-      const succeeded = results.filter((count) => count !== null);
-      if (succeeded.length === 0) return;
-      const created = succeeded.reduce((sum, count) => sum + count, 0);
-      toastManager.add({
-        type: "success",
-        title:
-          created === 0
-            ? gt("No new sessions")
-            : gt(
-                "{count, plural, one {Imported {count} new session} other {Imported {count} new sessions}}",
-                { count: created },
-              ),
-      });
-    } finally {
-      setPending(false);
-    }
+    await importAll().finally(() => setPending(false));
   };
 
   return {

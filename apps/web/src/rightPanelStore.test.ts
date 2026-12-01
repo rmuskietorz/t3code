@@ -1413,7 +1413,7 @@ describe("adoptRightPanelStateFromStorage", () => {
       },
       JSON.stringify({
         state: { byThreadKey: { [keyA]: diffPanel, [keyB]: diffPanel } },
-        version: 14,
+        version: 16,
       }),
     );
     expect(next?.byThreadKey[keyA]?.isOpen).toBe(true);
@@ -1424,7 +1424,7 @@ describe("adoptRightPanelStateFromStorage", () => {
     const emptyOpen = { isOpen: true, activeSurfaceId: null, surfaces: [] };
     const next = adoptRightPanelStateFromStorage(
       { byThreadKey: {}, threadPanelVisibilityByThreadKey: {} },
-      JSON.stringify({ state: { byThreadKey: { [keyA]: emptyOpen } }, version: 14 }),
+      JSON.stringify({ state: { byThreadKey: { [keyA]: emptyOpen } }, version: 16 }),
     );
     expect(next?.byThreadKey[keyA]?.isOpen).toBe(true);
   });
@@ -1433,7 +1433,7 @@ describe("adoptRightPanelStateFromStorage", () => {
     expect(
       adoptRightPanelStateFromStorage(
         { byThreadKey: {}, threadPanelVisibilityByThreadKey: {} },
-        JSON.stringify({ state: { byThreadKey: { [keyA]: diffPanel } }, version: 13 }),
+        JSON.stringify({ state: { byThreadKey: { [keyA]: diffPanel } }, version: 15 }),
       ),
     ).toBeNull();
   });
@@ -1450,7 +1450,7 @@ describe("adoptRightPanelStateFromStorage", () => {
       },
       JSON.stringify({
         state: { byThreadKey: {}, threadPanelVisibilityByThreadKey: {} },
-        version: 14,
+        version: 16,
       }),
     );
     expect(next?.byThreadKey[pullRequestsKey]).toBeDefined();
