@@ -1,5 +1,6 @@
 import { AuthFilesystemWriteScope, type EnvironmentId } from "@t3tools/contracts";
 import { type AtomCommandResult, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { isHostPath } from "@t3tools/shared/path";
 import { useEffect } from "react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -151,10 +152,14 @@ const fileSaveSessions = createFileSaveSessions({
     );
   },
   persist: ({ environmentId, cwd, relativePath }, contents) =>
-    runAtomCommand(appAtomRegistry, projectEnvironment.writeFile, {
-      environmentId,
-      input: { cwd, relativePath, contents },
-    }),
+    runAtomCommand(
+      appAtomRegistry,
+      // Fork: host files only take task checkbox toggles, which the server verifies.
+      isHostPath(relativePath)
+        ? projectEnvironment.writeHostMarkdownTasks
+        : projectEnvironment.writeFile,
+      { environmentId, input: { cwd, relativePath, contents } },
+    ),
   confirm: ({ environmentId, cwd, relativePath }, contents) =>
     confirmProjectFileQueryData(environmentId, cwd, relativePath, contents),
   readUnsaved: ({ environmentId, cwd, relativePath }) =>

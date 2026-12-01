@@ -1860,7 +1860,8 @@ export default function FilePreviewPanel({
                 threadRef={threadRef}
                 contents={file.data.contents}
                 workspaceMutationId={workspaceMutationId}
-                readOnly={file.data.truncated || isHostFile || !canWriteFiles}
+                // Fork: host Markdown files accept task toggles; attachments stay read-only.
+                readOnly={file.data.truncated || attachment !== undefined || !canWriteFiles}
                 onPendingChange={onPendingChange}
               />
             ) : tableDelimiter && renderTable ? (

@@ -620,6 +620,60 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
     );
   });
 
+  describe("writeHostMarkdownTasks", () => {
+    it.effect("toggles task checkboxes in a Markdown file outside the workspace", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        const outsideDir = yield* makeTempDir;
+        yield* writeTextFile(outsideDir, "daily.md", "- [ ] one\n- [x] two\n");
+        const absolutePath = path.join(outsideDir, "daily.md");
+
+        const result = yield* workspaceFileSystem.writeHostMarkdownTasks({
+          cwd,
+          relativePath: absolutePath,
+          contents: "- [x] one\n- [ ] two\n",
+        });
+
+        expect(result).toEqual({ relativePath: absolutePath });
+        expect(yield* fileSystem.readFileString(absolutePath)).toBe("- [x] one\n- [ ] two\n");
+      }),
+    );
+
+    it.effect("refuses any edit beyond task checkboxes", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        const outsideDir = yield* makeTempDir;
+        yield* writeTextFile(outsideDir, "daily.md", "- [ ] one\n");
+        yield* writeTextFile(outsideDir, "script.sh", "[ ]\n");
+        yield* writeTextFile(cwd, "inside.md", "- [ ] one\n");
+
+        for (const [relativePath, contents] of [
+          [path.join(outsideDir, "daily.md"), "- [x] uno\n"],
+          [path.join(outsideDir, "script.sh"), "[x]\n"],
+          [path.join(outsideDir, "missing.md"), "- [x] one\n"],
+          ["inside.md", "- [x] one\n"],
+        ] as const) {
+          const error = yield* workspaceFileSystem
+            .writeHostMarkdownTasks({ cwd, relativePath, contents })
+            .pipe(Effect.flip);
+          expect(error._tag).toMatch(
+            /WorkspacePathOutsideRootError|WorkspaceFileSystemOperationError/,
+          );
+        }
+        expect(yield* fileSystem.readFileString(path.join(outsideDir, "daily.md"))).toBe(
+          "- [ ] one\n",
+        );
+        expect(yield* fileSystem.readFileString(path.join(outsideDir, "script.sh"))).toBe("[ ]\n");
+      }),
+    );
+  });
+
   describe("writeFile", () => {
     it.effect("rejects writes outside a known workspace", () =>
       Effect.gen(function* () {

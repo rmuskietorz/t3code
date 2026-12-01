@@ -250,5 +250,15 @@ export function createProjectEnvironmentAtoms<R, E>(
             fileMetadata.refreshPath(environmentId, path, registry);
         }),
     }),
+    writeHostMarkdownTasks: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:write-host-markdown-tasks",
+      tag: WS_METHODS.projectsWriteHostMarkdownTasks,
+      scheduler: fileScheduler,
+      concurrency: {
+        mode: "serial",
+        key: ({ environmentId, input }) =>
+          JSON.stringify([environmentId, input.cwd, input.relativePath]),
+      },
+    }),
   };
 }

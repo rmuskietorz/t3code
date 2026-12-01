@@ -13,7 +13,8 @@ import type {
 } from "@t3tools/contracts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { isNetworkPath } from "@t3tools/shared/path";
+import { onlyTaskMarkersChanged } from "@t3tools/shared/markdownTaskEdits";
+import { isHostPath, isNetworkPath } from "@t3tools/shared/path";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -125,6 +126,15 @@ export class WorkspaceFileSystem extends Context.Service<
     >;
     /** Writes inside a known workspace only. */
     readonly writeFile: (
+      input: ProjectWriteFileInput,
+    ) => Effect.Effect<
+      ProjectWriteFileResult,
+      | WorkspaceFileSystemError
+      | WorkspacePaths.WorkspacePathOutsideRootError
+      | KnownWorkspaces.UnknownWorkspaceError
+    >;
+    /** Fork: rewrites a host Markdown file when only its task checkboxes changed. */
+    readonly writeHostMarkdownTasks: (
       input: ProjectWriteFileInput,
     ) => Effect.Effect<
       ProjectWriteFileResult,
@@ -584,15 +594,11 @@ export const make = Effect.gen(function* () {
     return { relativePath: target.relativePath, realTargetPath };
   });
 
-  const writeFile: WorkspaceFileSystem["Service"]["writeFile"] = Effect.fn(
-    "WorkspaceFileSystem.writeFile",
-  )(function* (input) {
-    yield* knownWorkspaces.assertContains(input.cwd);
-    const target = yield* resolveWriteTarget(input);
-    const realTargetPath = target.realTargetPath;
-    const replacesFile = yield* fileSystem
-      .exists(realTargetPath)
-      .pipe(Effect.orElseSucceed(() => false));
+  const writeContents = Effect.fn("WorkspaceFileSystem.writeContents")(function* (
+    input: ProjectWriteFileInput,
+    realTargetPath: string,
+    replacesFile: boolean,
+  ) {
     // readFile decodes the BOM away, so an editor save would otherwise drop it from the file.
     const keepsBom =
       replacesFile &&
@@ -633,6 +639,18 @@ export const make = Effect.gen(function* () {
           cause,
         }),
     });
+  });
+
+  const writeFile: WorkspaceFileSystem["Service"]["writeFile"] = Effect.fn(
+    "WorkspaceFileSystem.writeFile",
+  )(function* (input) {
+    yield* knownWorkspaces.assertContains(input.cwd);
+    const target = yield* resolveWriteTarget(input);
+    const realTargetPath = target.realTargetPath;
+    const replacesFile = yield* fileSystem
+      .exists(realTargetPath)
+      .pipe(Effect.orElseSucceed(() => false));
+    yield* writeContents(input, realTargetPath, replacesFile);
     // Editor autosave overwrites existing files, which leaves the indexed paths unchanged, and
     // fff's watcher applies the new contents on its own. A forced rescan re-walks the whole
     // workspace, and the save would wait for it.
@@ -642,7 +660,49 @@ export const make = Effect.gen(function* () {
     return { relativePath: target.relativePath };
   });
 
-  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile });
+  const writeHostMarkdownTasks: WorkspaceFileSystem["Service"]["writeHostMarkdownTasks"] =
+    Effect.fn("WorkspaceFileSystem.writeHostMarkdownTasks")(function* (input) {
+      yield* knownWorkspaces.assertContains(input.cwd);
+      const refuse = new WorkspacePaths.WorkspacePathOutsideRootError({
+        workspaceRoot: input.cwd,
+        relativePath: input.relativePath,
+      });
+      if (
+        !isHostPath(input.relativePath) ||
+        !/\.(?:md|mdx|markdown|mdown|mkd)$/i.test(input.relativePath)
+      ) {
+        return yield* refuse;
+      }
+      const target = yield* resolveReadTarget(input);
+      const realTargetPath = target.realTargetPath;
+      if (
+        realTargetPath === null ||
+        !/\.(?:md|mdx|markdown|mdown|mkd)$/i.test(realTargetPath) ||
+        (yield* Effect.tryPromise({
+          try: () => isInGitFolder(path.normalize(realTargetPath)),
+          catch: (cause) =>
+            new WorkspaceFileSystemOperationError({
+              workspaceRoot: input.cwd,
+              relativePath: input.relativePath,
+              resolvedPath: realTargetPath,
+              operationPath: realTargetPath,
+              operation: "stat",
+              cause,
+            }),
+        }))
+      ) {
+        return yield* refuse;
+      }
+      // readFile refuses server state files, binary contents and invalid UTF-8.
+      const current = yield* readFile(input);
+      if (current.truncated || !onlyTaskMarkersChanged(current.contents, input.contents)) {
+        return yield* refuse;
+      }
+      yield* writeContents(input, realTargetPath, true);
+      return { relativePath: target.relativePath };
+    });
+
+  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile, writeHostMarkdownTasks });
 });
 
 export const layer = Layer.effect(WorkspaceFileSystem, make);
