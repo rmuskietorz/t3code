@@ -3515,7 +3515,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         };
       }
       const target = resolveFileChipTarget(href, props.workspaceRoot);
-      return target ? fileChipMenu(target) : undefined;
+      return target ? fileChipMenu(target, undefined, Platform.OS === "android") : undefined;
     },
     onFileContextMenuAction: (href, actionId, reply) => {
       const skill = enrichedSkillReference(href, props.skills);
@@ -3585,6 +3585,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           return;
         case "save":
           shareFileChip(target);
+          return;
+        case "save-to-device":
+          shareFileChip(target, "save-to-device");
           return;
       }
     },

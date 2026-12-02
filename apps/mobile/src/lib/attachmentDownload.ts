@@ -307,3 +307,71 @@ export async function shareGeneratedAttachment(input: {
     cached.preview.dispose();
   }
 }
+
+const SAVE_FOLDER_STORAGE_KEY = "t3code.save-folder.v1";
+
+async function writeIntoFolder(
+  folderUri: string,
+  sourceUri: string,
+  attachment: AttachmentFileMetadata,
+): Promise<string> {
+  const { Directory, File } = await import("expo-file-system");
+  const target = new Directory(folderUri).createFile(
+    downloadFileName(attachment.name),
+    attachment.mimeType.split(";", 1)[0]?.trim() || "application/octet-stream",
+  );
+  target.write(await new File(sourceUri).bytes());
+  return target.name;
+}
+
+/**
+ * Copies a local file into the folder the user picked once, and asks for one again when the
+ * saved folder is gone. Returns the saved name, or null when the user cancels the picker.
+ */
+export async function saveLocalFileToFolder(input: {
+  readonly uri: string;
+  readonly attachment: AttachmentFileMetadata;
+}): Promise<string | null> {
+  const { Directory } = await import("expo-file-system");
+  const SecureStore = await import("expo-secure-store");
+  const storedUri = await SecureStore.getItemAsync(SAVE_FOLDER_STORAGE_KEY);
+  if (storedUri) {
+    try {
+      return await writeIntoFolder(storedUri, input.uri, input.attachment);
+    } catch (error) {
+      console.warn("[attachment-downloads] the saved folder is unavailable, asking again", error);
+    }
+  }
+  const endHandoff = beginForegroundHandoff();
+  let folderUri: string;
+  try {
+    // Android keeps the grant across restarts, so the folder is picked once.
+    folderUri = (await Directory.pickDirectoryAsync()).uri;
+  } catch (error) {
+    console.warn("[attachment-downloads] no folder picked", error);
+    return null;
+  } finally {
+    endHandoff();
+  }
+  await SecureStore.setItemAsync(SAVE_FOLDER_STORAGE_KEY, folderUri);
+  return writeIntoFolder(folderUri, input.uri, input.attachment);
+}
+
+/** Downloads the file, then saves it like {@link saveLocalFileToFolder}. */
+export async function downloadAndSaveToFolder(input: {
+  readonly url: string;
+  readonly attachment: AttachmentFileMetadata;
+  readonly signal: AbortSignal;
+}): Promise<string | null> {
+  const file = await downloadAttachmentForPreview(input);
+  if (file === null) return null;
+  try {
+    return await saveLocalFileToFolder({ uri: file.uri, attachment: input.attachment });
+  } catch (cause) {
+    throw new Error(m(msg("Could not save the file. Check the connection and try again.")), {
+      cause,
+    });
+  } finally {
+    file.dispose();
+  }
+}

@@ -54,8 +54,11 @@ function fileChipMetadata(target: FileChipTarget) {
   if (!path) return null;
   const name = fileBasename(path);
   const dot = name.lastIndexOf(".");
-  const mimeType = dot < 0 ? null : hostPreviewMimeTypeFromExtension(name.slice(dot));
-  return mimeType ? { path, name, mimeType } : null;
+  // Fork: any linked file can be saved; the server sends unknown types as a download.
+  const mimeType =
+    (dot < 0 ? null : hostPreviewMimeTypeFromExtension(name.slice(dot))) ??
+    "application/octet-stream";
+  return { path, name, mimeType };
 }
 
 /** Use literal resolved paths so encoded filename characters are not decoded twice. */
@@ -65,7 +68,12 @@ export function fileChipShareSource(target: FileChipTarget, threadId: ThreadId) 
     ? {
         name: metadata.name,
         mimeType: metadata.mimeType,
-        resource: { _tag: "media-file" as const, threadId, path: metadata.path },
+        resource: {
+          _tag: "media-file" as const,
+          threadId,
+          path: metadata.path,
+          disposition: "attachment" as const,
+        },
       }
     : null;
 }
@@ -73,6 +81,7 @@ export function fileChipShareSource(target: FileChipTarget, threadId: ThreadId) 
 export function fileChipMenu(
   target: FileChipTarget,
   resolve: MessageResolver = m,
+  canSaveToFolder = false,
 ): MarkdownFileContextMenu {
   return {
     title: target.fullPath ?? target.relativePath ?? "",
@@ -84,6 +93,9 @@ export function fileChipMenu(
       { id: "open-file", title: resolve(msg("Open in file viewer")) },
       ...(fileChipMetadata(target)
         ? [
+            ...(canSaveToFolder
+              ? [{ id: "save-to-device", title: resolve(msg("Save to device")) }]
+              : []),
             {
               id: "save",
               title: resolve(msg("Save or share")),

@@ -76,15 +76,32 @@ describe("file chip downloads", () => {
     expect(fileChipShareSource(target, threadId)).toEqual({
       name: path.split("/").at(-1),
       mimeType,
-      resource: { _tag: "media-file", threadId, path },
+      resource: { _tag: "media-file", threadId, path, disposition: "attachment" },
     });
   });
 
-  it("does not offer downloads the host asset endpoint cannot serve", () => {
-    for (const href of ["src/app.ts", "/tmp/archive.7z", "/tmp/clip.mp4.txt"]) {
+  it("downloads any other linked file as a generic file", () => {
+    for (const [href, path] of [
+      ["src/app.ts", "/repo/src/app.ts"],
+      ["/tmp/archive.7z", "/tmp/archive.7z"],
+      ["/tmp/clip.mp4.txt", "/tmp/clip.mp4.txt"],
+    ] as const) {
       const target = resolveFileChipTarget(href, "/repo")!;
-      expect(fileChipShareSource(target, threadId)).toBeNull();
-      expect(fileChipMenu(target).actions.some(({ id }) => id === "save")).toBe(false);
+      expect(fileChipShareSource(target, threadId)).toEqual({
+        name: path.split("/").at(-1),
+        mimeType: "application/octet-stream",
+        resource: { _tag: "media-file", threadId, path, disposition: "attachment" },
+      });
+      expect(fileChipMenu(target).actions.some(({ id }) => id === "save")).toBe(true);
     }
+  });
+
+  it("offers saving into a device folder only when the platform supports it", () => {
+    const target = resolveFileChipTarget("/tmp/report.pdf", "/repo")!;
+    expect(fileChipMenu(target).actions.some(({ id }) => id === "save-to-device")).toBe(false);
+    expect(fileChipMenu(target, undefined, true).actions).toContainEqual({
+      id: "save-to-device",
+      title: "Save to device",
+    });
   });
 });

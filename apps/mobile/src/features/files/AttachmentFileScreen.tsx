@@ -7,7 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/attachments";
 import { msg, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
 import { m } from "../../i18n/messages";
@@ -109,7 +109,7 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
     handleBack();
   };
 
-  const { content, renderedMode, activeMode, setRendered, share, sharing } = document;
+  const { content, renderedMode, activeMode, setRendered, share, saveToDevice, sharing } = document;
   const menuActions = [
     renderedMode
       ? ({
@@ -148,6 +148,15 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
           icon: "doc.on.doc",
           inline: false,
           onPress: () => copyTextWithHaptic(content.text),
+        } as const)
+      : null,
+    uri && Platform.OS === "android"
+      ? ({
+          id: "save-to-device",
+          title: gt("Save to device"),
+          icon: "tray.and.arrow.down",
+          inline: false,
+          onPress: () => void saveToDevice(),
         } as const)
       : null,
     uri
@@ -247,7 +256,8 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
             ? clampFileAttachmentUploadBytes(capabilities.fileAttachments.maxUploadBytes)
             : undefined
         }
-        onSave={() => void share()}
+        // Fork: Android saves into the picked folder; the share sheet often cannot save files.
+        onSave={() => void (Platform.OS === "android" ? saveToDevice() : share())}
         onRemove={draftKey ? removeFromDraft : null}
       />
     );

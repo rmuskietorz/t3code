@@ -15,10 +15,16 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useEffect, useRef, useState } from "react";
+import { ToastAndroid } from "react-native";
 
 import type { FileBackedComposerAttachment } from "./composerImages";
 import { localAttachmentPreviewAtom, localAttachmentPreviewState } from "./localAttachmentPreview";
-import { downloadAndShareAttachment, shareLocalAttachment } from "./attachmentDownload";
+import {
+  downloadAndSaveToFolder,
+  downloadAndShareAttachment,
+  saveLocalFileToFolder,
+  shareLocalAttachment,
+} from "./attachmentDownload";
 import { refreshAssetUrl, useFreshAssetUrl, useRefreshAssetUrl } from "../state/assets";
 import { attachmentDocumentPresentation } from "./attachmentDocumentPresentation";
 
@@ -178,6 +184,36 @@ export function useAttachmentDocument(input: {
       );
     }
   };
+  // Fork: saves straight into a folder on the device instead of going through the share sheet.
+  const saveToDevice = async () => {
+    if (!uri || sharing) return;
+    setSharing(true);
+    const controller = new AbortController();
+    shareController.current = controller;
+    const attachment = { name: input.name, mimeType: input.mimeType };
+    const result = await settlePromise(() =>
+      isLocalUri(uri)
+        ? saveLocalFileToFolder({ uri, attachment })
+        : refresh().then((url) =>
+            downloadAndSaveToFolder({ url: url ?? uri, attachment, signal: controller.signal }),
+          ),
+    );
+    if (shareController.current === controller) shareController.current = null;
+    if (controller.signal.aborted) return;
+    setSharing(false);
+    if (AsyncResult.isFailure(result)) {
+      const cause = squashAtomCommandFailure(result);
+      Dialog.alert(
+        m(msg("Could not save file")),
+        errorDisplayMessage(cause, m) ?? m(msg("Please try again.")),
+      );
+      return;
+    }
+    const savedName = AsyncResult.getOrElse(result, () => null);
+    if (savedName !== null) {
+      ToastAndroid.show(m(msg("Saved {name}", { name: savedName })), ToastAndroid.SHORT);
+    }
+  };
   return {
     kind,
     ...presentation,
@@ -196,6 +232,7 @@ export function useAttachmentDocument(input: {
       if (attachment) refreshLocalPreview();
     },
     share,
+    saveToDevice,
     sharing,
   };
 }
