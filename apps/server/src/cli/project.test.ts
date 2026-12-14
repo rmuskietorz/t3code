@@ -135,6 +135,16 @@ it.effect(
       yield* runCli(["project", "rename", workspaceRoot, "Beta", "--base-dir", baseDir]);
       assert.equal((yield* readProjects(baseDir)).projects[0]?.title, "Beta");
 
+      yield* runCli(["project", "archive", workspaceRoot, "--base-dir", baseDir]);
+      assert.notEqual((yield* readProjects(baseDir)).projects[0]?.archivedAt ?? null, null);
+      yield* runCli(["project", "add", workspaceRoot, "--base-dir", baseDir]);
+      assert.equal((yield* readProjects(baseDir)).projects[0]?.archivedAt ?? null, null);
+
+      const movedRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-v2-project-moved-"));
+      yield* runCli(["project", "move", workspaceRoot, movedRoot, "--base-dir", baseDir]);
+      assert.equal((yield* readProjects(baseDir)).projects[0]?.workspaceRoot, movedRoot);
+      yield* runCli(["project", "move", movedRoot, workspaceRoot, "--base-dir", baseDir]);
+
       yield* runCli(["project", "remove", added?.id ?? "", "--base-dir", baseDir]);
       assert.deepEqual((yield* readProjects(baseDir)).projects, []);
 

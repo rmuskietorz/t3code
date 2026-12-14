@@ -1547,3 +1547,29 @@ export function sortCustomProjectGroupItems<
       return input.sortByActivity(input.items);
   }
 }
+
+/**
+ * Fork: the neighbor a project folder swaps with when moved up or down. Pinned folders stay
+ * first, so a folder only moves among folders with the same pin state.
+ */
+export function projectFolderMoveTarget<
+  TGroup extends {
+    readonly projectKey: string;
+    readonly pinned: boolean;
+    readonly memberProjects: ReadonlyArray<{ readonly physicalProjectKey: string }>;
+  },
+>(input: {
+  readonly visibleGroups: readonly TGroup[];
+  readonly projectKey: string;
+  readonly direction: "up" | "down";
+}): { readonly moved: readonly string[]; readonly target: readonly string[] } | null {
+  const group = input.visibleGroups.find((candidate) => candidate.projectKey === input.projectKey);
+  if (!group) return null;
+  const sameSection = input.visibleGroups.filter((candidate) => candidate.pinned === group.pinned);
+  const index = sameSection.indexOf(group);
+  const neighbor = sameSection[input.direction === "up" ? index - 1 : index + 1];
+  if (!neighbor) return null;
+  const keys = (candidate: TGroup) =>
+    candidate.memberProjects.map((member) => member.physicalProjectKey);
+  return { moved: keys(group), target: keys(neighbor) };
+}

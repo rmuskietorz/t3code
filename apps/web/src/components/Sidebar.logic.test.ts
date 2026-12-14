@@ -41,6 +41,7 @@ import {
   resolveSidebarFolderDot,
   sidebarFolderExpansionKeys,
   withoutRemovedCheckout,
+  projectFolderMoveTarget,
 } from "./Sidebar.logic";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
@@ -1889,5 +1890,39 @@ describe("filterSidebarProjectScopeItems", () => {
 
     expect(filter("")).toEqual([ADD_PROJECT_SCOPE_ITEM_VALUE, "all", "p1"]);
     expect(filter("project")).toEqual(["p1"]);
+  });
+});
+
+describe("projectFolderMoveTarget", () => {
+  const folder = (projectKey: string, pinned: boolean) => ({
+    projectKey,
+    pinned,
+    memberProjects: [{ physicalProjectKey: `${projectKey}-physical` }],
+  });
+  const visibleGroups = [
+    folder("a", true),
+    folder("b", true),
+    folder("c", false),
+    folder("d", false),
+  ];
+
+  it("moves a folder past its neighbor with the same pin state", () => {
+    expect(projectFolderMoveTarget({ visibleGroups, projectKey: "b", direction: "up" })).toEqual({
+      moved: ["b-physical"],
+      target: ["a-physical"],
+    });
+    expect(projectFolderMoveTarget({ visibleGroups, projectKey: "c", direction: "down" })).toEqual({
+      moved: ["c-physical"],
+      target: ["d-physical"],
+    });
+  });
+
+  it("never moves a folder across the pinned boundary or past the ends", () => {
+    expect(
+      projectFolderMoveTarget({ visibleGroups, projectKey: "b", direction: "down" }),
+    ).toBeNull();
+    expect(projectFolderMoveTarget({ visibleGroups, projectKey: "c", direction: "up" })).toBeNull();
+    expect(projectFolderMoveTarget({ visibleGroups, projectKey: "a", direction: "up" })).toBeNull();
+    expect(projectFolderMoveTarget({ visibleGroups, projectKey: "x", direction: "up" })).toBeNull();
   });
 });

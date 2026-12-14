@@ -233,6 +233,7 @@ import {
   sidebarThreadKeyAtY,
   sortCustomProjectGroupItems,
   sortInboxThreadsByReturn,
+  projectFolderMoveTarget,
   sortPinnedThreadsForSidebar,
   sortSidebarV2ProjectGroups,
   sortThreadsForSidebar,
@@ -1450,6 +1451,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const target = entry?.targetProject ?? group;
     void handleNewThread(scopeProjectRef(target.environmentId, target.id));
   });
+  const projectSortOrder = useClientSettings((settings) => settings.sidebarProjectSortOrder);
+  const reorderProjects = useUiStateStore((store) => store.reorderProjects);
+  // Fork: in manual order a folder moves past its neighbor with the same pin state.
+  const projectFolderMove = (group: SidebarProjectSnapshot, direction: "up" | "down") =>
+    projectSortOrder === "manual"
+      ? projectFolderMoveTarget({
+          visibleGroups: scopeGroups,
+          projectKey: group.projectKey,
+          direction,
+        })
+      : null;
   const handleProjectFolderContextMenu = useStableCallback(
     (
       group: SidebarProjectSnapshot,
@@ -1458,6 +1470,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ) => {
       const api = readLocalApi();
       if (!api) return;
+      const moveUp = projectFolderMove(group, "up");
+      const moveDown = projectFolderMove(group, "down");
       void (async () => {
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
@@ -1471,6 +1485,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       : { id: "pin", label: gt("Pin project"), icon: "pin" },
                   ]
                 : []),
+              ...(moveUp ? [{ id: "move-up", label: gt("Move up") }] : []),
+              ...(moveDown ? [{ id: "move-down", label: gt("Move down") }] : []),
               { id: "project-settings", label: gt("Project settings"), icon: "settings" },
             ],
             position,
@@ -1489,6 +1505,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "unpin":
             setProjectGroupPinned(group, clicked.value === "pin");
             return;
+          case "move-up":
+          case "move-down": {
+            const move = clicked.value === "move-up" ? moveUp : moveDown;
+            if (!move) return;
+            reorderProjects(
+              projectGroups.flatMap((candidate) =>
+                candidate.memberProjects.map((member) => member.physicalProjectKey),
+              ),
+              move.moved,
+              move.target,
+            );
+            return;
+          }
           case "project-settings":
             openProjectSettings(group);
             return;

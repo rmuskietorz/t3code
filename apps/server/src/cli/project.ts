@@ -561,7 +561,94 @@ const projectRenameCommand = Command.make("rename", {
   ),
 );
 
+// Fork: archiving keeps threads and files; `project add` on the same folder restores it.
+const projectArchiveCommand = Command.make("archive", {
+  ...projectLocationFlags,
+  project: Argument.String("project").pipe(
+    Argument.withDescription("Project id or workspace root to archive."),
+  ),
+}).pipe(
+  Command.withDescription(
+    "Archive a project. Its threads are kept; add its folder again to restore it.",
+  ),
+  Command.withHandler((flags) =>
+    runProjectMutation(
+      flags,
+      Effect.fn("projectArchiveMutation")(function* ({
+        snapshot,
+        dispatch,
+      }: {
+        readonly snapshot: ProjectSnapshot;
+        readonly dispatch: (
+          command: ProjectCliDispatchCommand,
+        ) => Effect.Effect<void, Error, FileSystem.FileSystem | HttpClient.HttpClient | Path.Path>;
+      }) {
+        const project = yield* findActiveProjectTarget({
+          snapshot,
+          identifier: flags.project,
+        });
+        yield* dispatch({
+          type: "project.update",
+          commandId: CommandId.make(yield* projectCommandUuid),
+          projectId: project.id,
+          archived: true,
+        });
+        return `Archived project ${project.id} (${project.title}).`;
+      }),
+    ),
+  ),
+);
+
+// Fork: points a project at the folder it was moved to; its threads stay with it.
+const projectMoveCommand = Command.make("move", {
+  ...projectLocationFlags,
+  project: Argument.String("project").pipe(
+    Argument.withDescription("Project id or current workspace root."),
+  ),
+  workspaceRoot: Argument.String("workspace-root").pipe(
+    Argument.withDescription("Folder the project now lives in. Move the files there first."),
+  ),
+}).pipe(
+  Command.withDescription("Point a project at the folder its files were moved to."),
+  Command.withHandler((flags) =>
+    runProjectMutation(
+      flags,
+      Effect.fn("projectMoveMutation")(function* ({
+        snapshot,
+        dispatch,
+      }: {
+        readonly snapshot: ProjectSnapshot;
+        readonly dispatch: (
+          command: ProjectCliDispatchCommand,
+        ) => Effect.Effect<void, Error, FileSystem.FileSystem | HttpClient.HttpClient | Path.Path>;
+      }) {
+        const project = yield* findActiveProjectTarget({
+          snapshot,
+          identifier: flags.project,
+        });
+        const workspaceRoot = yield* normalizeWorkspaceRootForProjectCommand(flags.workspaceRoot);
+        if (workspaceRoot === project.workspaceRoot) {
+          return `Project ${project.id} is already at ${workspaceRoot}.`;
+        }
+        yield* dispatch({
+          type: "project.update",
+          commandId: CommandId.make(yield* projectCommandUuid),
+          projectId: project.id,
+          workspaceRoot,
+        });
+        return `Moved project ${project.id} (${project.title}) to ${workspaceRoot}.`;
+      }),
+    ),
+  ),
+);
+
 export const projectCommand = Command.make("project").pipe(
   Command.withDescription("Manage projects."),
-  Command.withSubcommands([projectAddCommand, projectRemoveCommand, projectRenameCommand]),
+  Command.withSubcommands([
+    projectAddCommand,
+    projectRemoveCommand,
+    projectRenameCommand,
+    projectArchiveCommand,
+    projectMoveCommand,
+  ]),
 );
