@@ -5750,12 +5750,13 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           cwd = CLAUDE_TEST_RUNTIME_POLICY.cwd,
           environment?: NodeJS.ProcessEnv,
           launchArgs = "",
+          toolLoading: ClaudeSettings["toolLoading"] = "default",
         ) =>
           Effect.scoped(
             Effect.gen(function* () {
               yield* fileSystem.writeFileString(path.join(home, "settings.json"), settingsJson);
               const harness = yield* makeWakeHarnessWithOptions({
-                settings: { ...DEFAULT_CLAUDE_SETTINGS, homePath: home, launchArgs },
+                settings: { ...DEFAULT_CLAUDE_SETTINGS, homePath: home, launchArgs, toolLoading },
                 ...(environment === undefined ? {} : { environment }),
               });
               yield* harness.runtime.startTurn(
@@ -5788,6 +5789,29 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             `--settings '{"env":{"ENABLE_TOOL_SEARCH":"false"}}'`,
           ),
           "false",
+        );
+
+        // The instance's tool loading beats every Claude settings file.
+        const cwd = CLAUDE_TEST_RUNTIME_POLICY.cwd;
+        assert.equal(
+          yield* openedToolSearch(
+            '{"env":{"ENABLE_TOOL_SEARCH":"auto"}}',
+            cwd,
+            undefined,
+            "",
+            "upfront",
+          ),
+          "false",
+        );
+        assert.equal(
+          yield* openedToolSearch(
+            '{"env":{"ENABLE_TOOL_SEARCH":"false"}}',
+            cwd,
+            undefined,
+            "",
+            "on_demand",
+          ),
+          "true",
         );
 
         // POSIX resolves local settings at the repository root; Windows uses cwd.
@@ -5854,6 +5878,31 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           ),
         ),
       ),
+    );
+
+    it.effect("reports how new sessions load tools and which setting decides", () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-loading-" });
+        const status = (mode: ClaudeSettings["toolLoading"], environment = {}) =>
+          ClaudeAdapterV2.readClaudeToolLoadingStatus({ mode, homePath: home, environment });
+
+        assert.deepEqual(yield* status("default"), { upfront: false, source: "claude_default" });
+        assert.deepEqual(yield* status("default", { ENABLE_TOOL_SEARCH: "0" }), {
+          upfront: true,
+          source: "claude_settings",
+        });
+        yield* fileSystem.writeFileString(
+          path.join(home, "settings.json"),
+          '{"env":{"ENABLE_TOOL_SEARCH":"false"}}',
+        );
+        assert.deepEqual(yield* status("default", { ENABLE_TOOL_SEARCH: "auto" }), {
+          upfront: true,
+          source: "claude_settings",
+        });
+        assert.deepEqual(yield* status("on_demand"), { upfront: false, source: "instance" });
+      }).pipe(Effect.provide(NodeServices.layer)),
     );
   });
 

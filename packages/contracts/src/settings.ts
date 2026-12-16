@@ -896,6 +896,16 @@ const InstanceIdleCompaction = Schema.Literals(
   INSTANCE_IDLE_COMPACTION_MODES.map((mode) => mode.value),
 );
 
+const CLAUDE_TOOL_LOADING_MODES = [
+  { value: "default", label: "Use Claude's setting" },
+  { value: "upfront", label: "Load all tools up front" },
+  { value: "on_demand", label: "Load tools on demand" },
+] as const;
+export const ClaudeToolLoading = Schema.Literals(
+  CLAUDE_TOOL_LOADING_MODES.map((mode) => mode.value),
+);
+export type ClaudeToolLoading = typeof ClaudeToolLoading.Type;
+
 export const ClaudeSettings = makeProviderSettingsSchema(
   {
     enabled: Schema.Boolean.pipe(
@@ -960,9 +970,29 @@ export const ClaudeSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    toolLoading: ClaudeToolLoading.pipe(
+      Schema.withDecodingDefault(Effect.succeed("default" as const)),
+      Schema.annotateKey({
+        title: "Tool loading",
+        description:
+          "On demand, Claude only sees tool names until it looks a tool up, so agents often skip their task list. Overrides ENABLE_TOOL_SEARCH in Claude's settings.",
+        providerSettingsForm: {
+          control: "select",
+          options: CLAUDE_TOOL_LOADING_MODES,
+          clearWhenEmpty: "omit",
+        },
+      }),
+    ),
   },
   {
-    order: ["binaryPath", "homePath", "autoCompactWindow", "idleCompaction", "launchArgs"],
+    order: [
+      "binaryPath",
+      "homePath",
+      "autoCompactWindow",
+      "idleCompaction",
+      "toolLoading",
+      "launchArgs",
+    ],
   },
 );
 export type ClaudeSettings = typeof ClaudeSettings.Type;

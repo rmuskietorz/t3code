@@ -1329,16 +1329,32 @@ export function ProviderInstanceCard({
     </>
   );
 
+  const toolLoading = liveProvider?.toolLoading;
   const runtimeFields = driverOption ? (
-    <ProviderSettingsForm
-      definition={driverOption}
-      value={instance.config}
-      idPrefix={`provider-instance-${instanceId}`}
-      variant="settings"
-      onChange={updateConfig}
-      managed={instanceLocks && { keys: instanceLocks.configKeys, reason: instanceLocks.reason }}
-      environmentId={environmentId}
-    />
+    <>
+      <ProviderSettingsForm
+        definition={driverOption}
+        value={instance.config}
+        idPrefix={`provider-instance-${instanceId}`}
+        variant="settings"
+        onChange={updateConfig}
+        managed={instanceLocks && { keys: instanceLocks.configKeys, reason: instanceLocks.reason }}
+        environmentId={environmentId}
+      />
+      {toolLoading ? (
+        <p className="px-4 pb-3 text-xs text-muted-foreground">
+          {toolLoading.upfront
+            ? toolLoading.source === "instance"
+              ? gt("New sessions load all tools up front, set here.")
+              : gt("New sessions load all tools up front, set in Claude's settings.")
+            : toolLoading.source === "instance"
+              ? gt("New sessions load tools on demand, set here.")
+              : toolLoading.source === "claude_settings"
+                ? gt("New sessions load tools on demand, set in Claude's settings.")
+                : gt("New sessions load tools on demand, Claude's default.")}
+        </p>
+      ) : null}
+    </>
   ) : (
     <SettingsRow
       title={gt("Driver")}

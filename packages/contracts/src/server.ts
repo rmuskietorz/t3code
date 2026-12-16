@@ -264,6 +264,13 @@ export const ServerProvider = Schema.Struct({
       shadowHomePath: Schema.NullOr(TrimmedNonEmptyString),
     }),
   ),
+  // Claude only: whether new sessions load every tool up front, and which setting decides it.
+  toolLoading: Schema.optionalKey(
+    Schema.Struct({
+      upfront: Schema.Boolean,
+      source: Schema.Literals(["instance", "claude_settings", "claude_default"]),
+    }),
+  ),
   enabled: Schema.Boolean,
   installed: Schema.Boolean,
   version: Schema.NullOr(TrimmedNonEmptyString),

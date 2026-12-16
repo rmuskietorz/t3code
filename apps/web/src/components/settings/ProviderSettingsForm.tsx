@@ -110,6 +110,16 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
   ["CLAUDE_CONFIG_DIR path", msg("CLAUDE_CONFIG_DIR path")],
   ["Auto-compact after", msg("Auto-compact after")],
   ["Compact idle threads", msg("Compact idle threads")],
+  ["Tool loading", msg("Tool loading")],
+  ["Use Claude's setting", msg("Use Claude's setting")],
+  ["Load all tools up front", msg("Load all tools up front")],
+  ["Load tools on demand", msg("Load tools on demand")],
+  [
+    "On demand, Claude only sees tool names until it looks a tool up, so agents often skip their task list. Overrides ENABLE_TOOL_SEARCH in Claude's settings.",
+    msg(
+      "On demand, Claude only sees tool names until it looks a tool up, so agents often skip their task list. Overrides ENABLE_TOOL_SEARCH in Claude's settings.",
+    ),
+  ],
   ["Sign-in method", msg("Sign-in method")],
   ["API key", msg("API key")],
   ["GCP project", msg("GCP project")],

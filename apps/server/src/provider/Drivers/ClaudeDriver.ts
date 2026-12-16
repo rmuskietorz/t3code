@@ -22,6 +22,7 @@ import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import {
   createClaudeAdapterV2,
+  readClaudeToolLoadingStatus,
   type ClaudeAdapterV2DriverEnv,
 } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { ProviderDriverError } from "../Errors.ts";
@@ -311,6 +312,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               : Effect.void,
           ),
           Effect.map(stampIdentity),
+          Effect.flatMap((provider) =>
+            readClaudeToolLoadingStatus({
+              mode: effectiveConfig.toolLoading,
+              homePath: configDir,
+              environment: processEnv,
+            }).pipe(Effect.map((toolLoading) => ({ ...provider, toolLoading }))),
+          ),
           Effect.flatMap(signedOut.applyTo),
         ),
       ),

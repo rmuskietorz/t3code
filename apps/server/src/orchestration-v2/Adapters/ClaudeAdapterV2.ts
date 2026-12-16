@@ -293,6 +293,11 @@ function isClaudeEnvTruthy(value: string | undefined): boolean {
   return value !== undefined && ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
 }
 
+/** Claude Code turns tool search off, loading every tool up front, for these values. */
+function isClaudeToolSearchOff(value: string | undefined): boolean {
+  return value !== undefined && ["0", "false", "no", "off"].includes(value.trim().toLowerCase());
+}
+
 function claudeAutoCompactThreshold(autoCompactWindow: string, maxTokens: number | null) {
   const windowTokens = Number(autoCompactWindow);
   return windowTokens > 0 && (maxTokens === null || windowTokens < maxTokens)
@@ -2556,7 +2561,7 @@ export function makeClaudeQueryOptions(input: {
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
-  readonly toolSearchOverride?: "true";
+  readonly toolSearchOverride?: "true" | "false";
 }): ClaudeAgentSdkQueryOptions {
   const compiledSelection = compileClaudeModelSelection(input.modelSelection, input.modelCatalog);
   const {
@@ -3901,6 +3906,36 @@ const decodeClaudeEnvSettings = Schema.decodeUnknownEffect(
       [Schema.Record(Schema.String, Schema.Unknown)],
     ),
   ),
+);
+
+/**
+ * How new sessions load tools, for the settings screen. Project settings can still differ per
+ * workspace; this reports the instance setting, then the user's Claude settings and process env.
+ */
+export const readClaudeToolLoadingStatus = Effect.fn("ClaudeAdapterV2.readClaudeToolLoadingStatus")(
+  function* (input: {
+    readonly mode: ClaudeSettings["toolLoading"];
+    readonly homePath: string;
+    readonly environment: NodeJS.ProcessEnv;
+  }) {
+    if (input.mode !== "default") {
+      return { upfront: input.mode === "upfront", source: "instance" } as const;
+    }
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const fromSettings = yield* fileSystem
+      .readFileString(path.join(input.homePath, "settings.json"))
+      .pipe(
+        Effect.flatMap(decodeClaudeEnvSettings),
+        Effect.map((settings) => settings.env?.ENABLE_TOOL_SEARCH),
+        Effect.orElseSucceed(() => undefined),
+      );
+    const value =
+      typeof fromSettings === "string" ? fromSettings : input.environment.ENABLE_TOOL_SEARCH;
+    return value === undefined
+      ? ({ upfront: false, source: "claude_default" } as const)
+      : ({ upfront: isClaudeToolSearchOff(value), source: "claude_settings" } as const);
+  },
 );
 
 function claudeBypassAvailability(
@@ -6158,9 +6193,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
     cwd: string | null,
     launchArgSettings: ClaudeSdkSettings | undefined,
   ) =>
-    resolveClaudeEnv(cwd, launchArgSettings, "ENABLE_TOOL_SEARCH").pipe(
-      Effect.map(claudeToolSearchOverride),
-    );
+    adapterOptions.settings.toolLoading === "default"
+      ? resolveClaudeEnv(cwd, launchArgSettings, "ENABLE_TOOL_SEARCH").pipe(
+          Effect.map(claudeToolSearchOverride),
+        )
+      : Effect.succeed<"true" | "false" | undefined>(
+          adapterOptions.settings.toolLoading === "upfront" ? "false" : "true",
+        );
 
   const resolveAutoCompactWindow = Effect.fn("ClaudeAdapterV2.resolveAutoCompactWindow")(function* (
     cwd: string | null,
